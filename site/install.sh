@@ -273,8 +273,12 @@ is_apple_silicon() {
 }
 
 install_macos() {
-  is_apple_silicon || fail "Rusty Teams has macOS builds for Apple silicon only"
-  url="$(pick_asset "-macos-arm64.zip" "$urls")" || fail "found no macOS download with a SHA256SUMS; releases before 0.11.0 have none"
+  if is_apple_silicon; then
+    macos_arch="arm64"
+  else
+    macos_arch="x64"
+  fi
+  url="$(pick_asset "-macos-$macos_arch.zip" "$urls")" || fail "found no macOS download for $macos_arch with a SHA256SUMS; releases before 0.11.0 have none"
   download_verified "$url"
   ditto -x -k "$work/${url##*/}" "$work/app"
   app="$(find "$work/app" -maxdepth 1 -name '*.app' | head -n 1)"
