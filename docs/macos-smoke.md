@@ -1,6 +1,6 @@
 # macOS smoke checklist
 
-Run on a real Mac (`.app` from `scripts/build-macos.sh` or a release zip). Unit tests on the `macos-arm64` Forgejo runner cover picker frames and browser discovery; this list is the live gate for a daily-driver RC.
+Run on a real Mac (`.app` from `scripts/build-macos.sh` or a release zip). Test both Apple Silicon and Intel builds. Unit tests on the `macos-arm64` Forgejo runner cover picker frames and browser discovery; this list is the live gate for a daily-driver RC.
 
 ## Sign-in
 

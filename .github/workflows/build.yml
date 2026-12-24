@@ -1,4 +1,4 @@
-# Builds per README "Quick start": `cargo build -p app`, plus the Apple Silicon
+# Builds per README "Quick start": `cargo build -p app`, plus the Apple Silicon and Intel
 # macOS .app from scripts/build-macos.sh and the Linux packages from
 # packaging/linux/package.sh. Tests live in test.yml; this file only packages the
 # artifacts.
@@ -220,8 +220,18 @@ jobs:
           path: target/release/teams.exe
 
   macos:
-    name: macOS
-    runs-on: macos-latest
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+            runs-on: macos-15-arm64
+          - arch: x64
+            target: x86_64-apple-darwin
+            runs-on: macos-15-intel
+    runs-on: ${{ matrix.runs-on }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -235,15 +245,17 @@ jobs:
           key: build
           save-if: false
 
-      # scripts/build-macos.sh builds the aarch64-apple-darwin binary and wraps
+      # scripts/build-macos.sh builds the selected architecture and wraps
       # it in a .app with the icon (README "Quick start"); it needs Xcode CLT only.
       - name: Build
+        env:
+          MACOS_TARGET: ${{ matrix.target }}
         run: scripts/build-macos.sh crates/app teams
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: teams-macos
-          path: target/aarch64-apple-darwin/release/teams-macos.zip
+          name: teams-macos-${{ matrix.arch }}
+          path: target/${{ matrix.target }}/release/teams-macos.zip
 
   release:
     name: Release
@@ -342,7 +354,8 @@ jobs:
           done
           take dist/teams-windows-amd64/teams.exe "release/rusty-teams-$ver-windows-amd64.exe" "windows-amd64"
           take dist/teams-windows-arm64/teams.exe "release/rusty-teams-$ver-windows-arm64.exe" "windows-arm64"
-          take dist/teams-macos/teams-macos.zip "release/rusty-teams-$ver-macos-arm64.zip" "macos"
+          take dist/teams-macos-arm64/teams-macos.zip "release/rusty-teams-$ver-macos-arm64.zip" "macos-arm64"
+          take dist/teams-macos-x64/teams-macos.zip "release/rusty-teams-$ver-macos-x64.zip" "macos-x64"
           # The Windows .exe and the bare Linux binaries come alone: their notices are an asset.
           bare=(release/*-windows-*.exe release/*-linux-amd64 release/*-linux-arm64)
           if (( ${#bare[@]} )); then
@@ -426,12 +439,14 @@ jobs:
         run: |
           set -euo pipefail
           ver="${TAG#v}"
-          zip="release/rusty-teams-$ver-macos-arm64.zip"
-          if [[ ! -f "$zip" ]]; then
-            echo "No macOS zip, the cask stays as it is."
+          arm_zip="release/rusty-teams-$ver-macos-arm64.zip"
+          intel_zip="release/rusty-teams-$ver-macos-x64.zip"
+          if [[ ! -f "$arm_zip" || ! -f "$intel_zip" ]]; then
+            echo "Missing a macOS zip, the cask stays as it is."
             exit 0
           fi
-          sha="$(sha256sum "$zip" | cut -d' ' -f1)"
+          arm_sha="$(sha256sum "$arm_zip" | cut -d' ' -f1)"
+          intel_sha="$(sha256sum "$intel_zip" | cut -d' ' -f1)"
           cask=Casks/rusty-teams.rb
           # A push to main between the fetch and the push makes it fail; try again on top of it.
           for attempt in 1 2 3; do
@@ -440,11 +455,12 @@ jobs:
             current="$(sed -n -E 's/^  version "(.*)"$/\1/p' "$cask")"
             [[ -n "$current" ]] || { echo "No version line in $cask." >&2; exit 1; }
             newest="$(printf '%s\n%s\n' "$current" "$ver" | sort -V | tail -1)"
-            if [[ "$newest" != "$ver" ]] || grep -q "^  sha256 \"$sha\"$" "$cask"; then
+            if [[ "$newest" != "$ver" ]] || { grep -q "sha256 \"$arm_sha\"" "$cask" && grep -q "sha256 \"$intel_sha\"" "$cask"; }; then
               echo "The cask is already at $current."
               exit 0
             fi
-            sed -i -E "s/^  version \".*\"$/  version \"$ver\"/; s/^  sha256 \".*\"$/  sha256 \"$sha\"/" "$cask"
+            sed -i -E "s/^  version \".*\"$/  version \"$ver\"/" "$cask"
+            sed -i -E "/on_arm do/,/  end/s/sha256 .*/sha256 \"$arm_sha\"/; /on_intel do/,/  end/s/sha256 .*/sha256 \"$intel_sha\"/" "$cask"
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "chore(release): Homebrew cask $ver" -- "$cask"
             git push origin HEAD:main && exit 0
