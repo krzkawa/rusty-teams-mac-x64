@@ -3,7 +3,7 @@
 # shared library for Linux or macOS, caches it under $CARGO_TARGET_DIR/onnxruntime/,
 # and prints its absolute path on stdout (logs go to stderr).
 #
-# Usage: scripts/fetch-onnxruntime.sh [linux-x64|linux-aarch64|osx-arm64|aarch64-apple-darwin]
+# Usage: scripts/fetch-onnxruntime.sh [linux-x64|linux-aarch64|osx-arm64|osx-x64|aarch64-apple-darwin|x86_64-apple-darwin]
 set -euo pipefail
 
 VERSION="1.31.1"
@@ -20,6 +20,7 @@ resolve_target() {
       linux-x64 | x86_64-unknown-linux-gnu) echo "linux-x64" ;;
       linux-aarch64 | aarch64-unknown-linux-gnu) echo "linux-aarch64" ;;
       osx-arm64 | aarch64-apple-darwin) echo "osx-arm64" ;;
+      osx-x64 | x86_64-apple-darwin) echo "osx-x64" ;;
       *)
         echo "error: unsupported onnxruntime target '$1'" >&2
         exit 2
@@ -35,6 +36,7 @@ resolve_target() {
     Linux:x86_64) echo "linux-x64" ;;
     Linux:aarch64 | Linux:arm64) echo "linux-aarch64" ;;
     Darwin:arm64 | Darwin:aarch64) echo "osx-arm64" ;;
+    Darwin:x86_64) echo "osx-x64" ;;
     *)
       echo "error: unsupported host platform '${os}:${arch}'" >&2
       exit 2
@@ -61,6 +63,7 @@ verify_sha256() {
 }
 
 target="$(resolve_target "${1:-}")"
+package_version="${VERSION}"
 case "$target" in
   linux-x64)
     archive="onnxruntime-linux-x64-${VERSION}.tgz"
@@ -80,9 +83,20 @@ case "$target" in
     member="onnxruntime-osx-arm64-${VERSION}/lib/libonnxruntime.${VERSION}.dylib"
     lib_name="libonnxruntime.dylib"
     ;;
+  osx-x64)
+    # The 1.31 package no longer publishes an Intel macOS slice. Use the
+    # current NuGet release that contains an osx-x64 native library.
+    version="1.22.0"
+    package_version="$version"
+    archive="microsoft.ml.onnxruntime.${version}.nupkg"
+    sha256="d571e63a2329baacb713f441e65ad75284de354db6e1ac435fe4bebbb417986a"
+    member="runtimes/osx-x64/native/libonnxruntime.dylib"
+    lib_name="libonnxruntime.dylib"
+    url="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/${version}/${archive}"
+    ;;
 esac
 
-out_dir="${cache_root}/${target}-${VERSION}"
+out_dir="${cache_root}/${target}-${package_version}"
 out_lib="${out_dir}/${lib_name}"
 
 if [[ -s "$out_lib" ]]; then
@@ -96,13 +110,17 @@ trap 'rm -rf "$tmp_dir"' EXIT
 
 tmp_tgz="${tmp_dir}/${archive}"
 tmp_lib="${tmp_dir}/${lib_name}"
-url="${BASE_URL}/${archive}"
+url="${url:-${BASE_URL}/${archive}}"
 
 echo "Downloading ${url}..." >&2
 curl -fsSL --retry 3 -o "$tmp_tgz" "$url"
 verify_sha256 "$tmp_tgz" "$sha256"
 
-tar -xzOf "$tmp_tgz" "$member" > "$tmp_lib"
+if [[ "$archive" == *.nupkg ]]; then
+  unzip -p "$tmp_tgz" "$member" > "$tmp_lib"
+else
+  tar -xzOf "$tmp_tgz" "$member" > "$tmp_lib"
+fi
 chmod 755 "$tmp_lib"
 mv -f "$tmp_lib" "$out_lib"
 

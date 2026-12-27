@@ -94,6 +94,8 @@ python3 "$repoRoot/.github/scripts/third_party_licenses.py" "$app/Contents/Resou
 onnxruntimeDylib="${CALLING_ONNXRUNTIME_DYLIB:-}"
 if [ -z "$onnxruntimeDylib" ] && [ "$target" = "aarch64-apple-darwin" ]; then
   onnxruntimeDylib="$("$repoRoot/scripts/fetch-onnxruntime.sh" osx-arm64)"
+elif [ -z "$onnxruntimeDylib" ] && [ "$target" = "x86_64-apple-darwin" ]; then
+  onnxruntimeDylib="$("$repoRoot/scripts/fetch-onnxruntime.sh" osx-x64)"
 fi
 if [ -n "$onnxruntimeDylib" ]; then
   if [ ! -f "$onnxruntimeDylib" ]; then
@@ -103,8 +105,6 @@ if [ -n "$onnxruntimeDylib" ]; then
   mkdir -p "$app/Contents/Frameworks"
   cp "$onnxruntimeDylib" "$app/Contents/Frameworks/libonnxruntime.dylib"
   install_name_tool -id @rpath/libonnxruntime.dylib "$app/Contents/Frameworks/libonnxruntime.dylib"
-elif [ "$target" = "x86_64-apple-darwin" ]; then
-  echo "note: skipping bundled ONNX Runtime for x86_64-apple-darwin (set CALLING_ONNXRUNTIME_DYLIB to include one)" >&2
 fi
 
 # Generate icon using sips and iconutil (native macOS tools)
