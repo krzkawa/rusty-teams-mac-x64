@@ -1,0 +1,65 @@
+<!-- claude-projects-attribution: {"github_login":"krzkawa"} -->
+_Requested by **krzys** · [project thread](https://claude.ai/code/project/chan_013Y4BTyn1E6V9frYu1Bbn6k?thread=cmsg_013Y4BTyn1E6V9frYu1Bbn6kSUVapRKVQu6e1CfKCzebHF)_
+
+### Summary
+
+A click on a notification or a due reminder from another organization now opens the message it is about, as it already does within one organization.
+
+| You click | Before | After |
+|---|---|---|
+| A due reminder about an older message in another organization | The chat opens at its newest message | It opens at the message |
+| A notification for a reply in a channel of another organization | Only the channel opens | The post with the reply opens |
+| A notification for a chat that is hidden from the list | The organization switches, the chat does not open | The chat opens at the message |
+| A notification of an organization that is not loaded yet | The chat opens | The chat opens, and the message once the organization is connected |
+| A card of the app that came up before you switched the organization | Nothing, or the chat with the same id in the shown organization | Its own organization and message |
+| A card of the app for another organization, with the window minimized | The window stays minimized | The window comes to the front |
+
+- [x] No visible change: no view looks different. A click leads to another place, which a picture does not show.
+
+Affects: all
+
+Source: the app itself. Within one organization, `open_conversation` in `center.rs` opens the message already.
+
+---
+
+<details><summary>Problem</summary>
+
+When you are in two organizations and set a reminder on a message in the second one, the reminder comes up while the first one is shown. Click it, and the app switches to the second organization and opens the chat, but at its newest message. You then have to look for the message the reminder is about. The same happens with notifications from the other organization. The request to switch carried only the id of the chat. A click should open the message, as it does within one organization.
+
+</details>
+
+<details><summary>Review</summary>
+
+Two reviews by fresh Claude Code subagents that did not write the change: one for correctness, one for rules and wording.
+
+- An organization that was not connected yet opened the chat and forgot the message: fixed, the message waits for the connection and is dropped when you open something else. With a test.
+- A card that came up before a switch of organization looked in the wrong organization: fixed.
+- `ROADMAP.md` said that a click opens the chat: fixed.
+- A comment on the new target was inaccurate: fixed.
+- `switch_org` still has a parameter for the chat, which no caller on main uses now: not removed, #1882 uses it.
+- The test counts the jump and does not check which message it goes to: not changed, the chat view takes the target before the test can read it.
+- No test for the click in the notification center itself: not added, the test starts at the request that the click sends.
+
+The changes made after the two reviews were not reviewed again.
+
+</details>
+
+<details><summary>Tests</summary>
+
+Ran: `cargo t -- loaded_orgs remote_command notify` (all passed), on main together with #1881 and #1882. The new test fails when the message is not passed on.
+
+Not run: no real account with two organizations, and no click on a real notification. No Windows or macOS build; the diff has no platform code of its own.
+
+Tested: 0.12.0 on Linux (Ubuntu 24.04)
+
+</details>
+
+<details><summary>AI model</summary>
+
+Claude Code, Opus 5.6 (high)
+
+</details>
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01MgnzERr2RDmKv5TgohB4NA
