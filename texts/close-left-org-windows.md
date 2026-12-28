@@ -37,7 +37,9 @@ Three reviews by fresh Claude Code subagents that did not write the change: one 
 - When a chat gets a new id that already has a window, one of the two windows is not tracked and would stay open: not fixed, it is older than this change.
 - "Return to main window" on a window that stayed open drops the file or reply in it: not fixed, that button does the same in every chat window.
 
-The fix for voice clips and edits came after the third review and was not reviewed again.
+- From the review bot here: the window closed also when saving the draft failed: fixed. No test, the store has no way to fail on request.
+
+The fixes for voice clips, edits and a failed save came after the third review and were not reviewed again.
 
 </details>
 

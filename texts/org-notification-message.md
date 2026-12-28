@@ -41,10 +41,11 @@ Three reviews by fresh Claude Code subagents that did not write the change: one 
 - `switch_org` had a parameter for the chat that no caller uses any more: removed.
 - A message that waits for the connection could bring back an organization you had left, or close a new chat: fixed, with a test for each.
 - From the CodeRabbit review of #1882, the settings of the guest organization decided about an agent's notification, "Mark as read" on it went to the guest organization, and the message was lost: fixed here.
+- From the review bots here: a message that waits still opened after a detour to another chat and back: fixed, with a test that fails without it.
 - The test counts the jump and does not check which message it goes to: not changed, the chat view takes the target before the test can read it.
 - No test for the click in the notification center itself: not added, the test starts at the request that the click sends.
 
-The fix for the waiting message came after the third review and was not reviewed again.
+The fixes for the waiting message came after the third review and were not reviewed again.
 
 </details>
 
