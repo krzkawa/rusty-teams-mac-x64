@@ -10,7 +10,7 @@ The button that returns a popped out chat to the main window no longer throws aw
 | Only text | The text comes along | The same |
 | An attached file, a voice clip, an edit or a reply under a channel post | The window closes and it is gone | The window stays and says what to do first. The notice goes away once nothing is left |
 
-![The chat window with an edit after a click on the button at the top right](https://raw.githubusercontent.com/krzkawa/rusty-teams-mac-x64/5ec6574b0775212050ef4b789e5a95466588e7fc/return-with-edit.png)
+![The chat window with an edit after a click on the button at the top right](https://raw.githubusercontent.com/krzkawa/rusty-teams-mac-x64/b9ec3710799b2933dc5476c21b95c64b67df6c97/return-with-edit.png)
 
 - [ ] No visible change:
 
@@ -43,7 +43,7 @@ The last fixes came after the third review and were not reviewed again.
 
 <details><summary>Tests</summary>
 
-Ran: `cargo t -- loaded_orgs draft popped unsent thread_pane locale i18n layout_guard` (all passed; layout_guard before the notice got its own line), and the button by hand with `--demo` and an open edit.
+Ran: `cargo t -- loaded_orgs draft popped unsent thread_pane locale i18n layout_guard` (all passed), and the button by hand with `--demo` and an open edit.
 
 Not run: no real account. No Windows or macOS build; the diff has no platform code.
 
