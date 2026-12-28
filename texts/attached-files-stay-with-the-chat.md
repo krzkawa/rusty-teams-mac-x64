@@ -19,7 +19,7 @@ Affects: all
 
 The files are kept until the app closes. The stored draft still has none, so they do not survive a restart, and a file without text does not show "Draft:" in the chat list.
 
-Source: Teams web keeps the files with the draft. In its public script `precompiled-web-worker-inner~0-0e11d90a23a407df.worker.js` a draft has the field `files: [DraftFile]`, each with its upload status.
+Source: Teams web keeps the files with the draft. In its public script `precompiled-web-worker-inner~1-4359996969e19ddd.worker.js` a draft has the field `files: "[DraftFile!]"`, each with its upload status.
 
 ---
 
