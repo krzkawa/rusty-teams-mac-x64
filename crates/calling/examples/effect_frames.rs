@@ -441,7 +441,7 @@ impl Source {
                 }))
             }
             #[cfg(target_os = "macos")]
-            Source::Vision(quality) => Box::new(FixedVision(quality)),
+            Source::Vision(quality) => Box::new(FixedVision::new(quality)),
         }
     }
 }

@@ -456,7 +456,7 @@ fn segmenter(model: &str, gpu: bool) -> Box<dyn MaskInference> {
         .into_iter()
         .find(|quality| quality.name() == model)
     {
-        return Box::new(FixedVision(quality));
+        return Box::new(FixedVision::new(quality));
     }
     let spec = [MEDIAPIPE, PP_HUMANSEG]
         .into_iter()
