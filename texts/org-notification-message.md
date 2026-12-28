@@ -12,6 +12,8 @@ A click on a notification or a due reminder from another organization now opens 
 | A notification for a chat that is hidden from the list | The organization switches, the chat does not open | The chat opens at the message |
 | A notification of an organization that is not loaded yet | The chat opens | The chat opens, and the message once the organization is connected |
 | A card of the app that came up before you switched the organization | Nothing, or the chat with the same id in the shown organization | Its own organization and message |
+| An agent's draft or finished run, while another organization is shown | Its chat in your own organization opens | Its message there opens |
+| An agent's draft while a guest organization is shown | The guest organization's settings for a chat with the same id decide if a notification shows | Your own organization's settings decide |
 | A card of the app for another organization, with the window minimized | The window stays minimized | The window comes to the front |
 
 - [x] No visible change: no view looks different. A click leads to another place, which a picture does not show.
@@ -30,23 +32,25 @@ When you are in two organizations and set a reminder on a message in the second 
 
 <details><summary>Review</summary>
 
-Two reviews by fresh Claude Code subagents that did not write the change: one for correctness, one for rules and wording.
+Three reviews by fresh Claude Code subagents that did not write the change: one for correctness, one for rules and wording, one after the merge of #1882.
 
 - An organization that was not connected yet opened the chat and forgot the message: fixed, the message waits for the connection and is dropped when you open something else. With a test.
 - A card that came up before a switch of organization looked in the wrong organization: fixed.
 - `ROADMAP.md` said that a click opens the chat: fixed.
 - A comment on the new target was inaccurate: fixed.
-- `switch_org` still has a parameter for the chat, which no caller on main uses now: not removed, #1882 uses it.
+- `switch_org` had a parameter for the chat that no caller uses any more: removed.
+- A message that waits for the connection could bring back an organization you had left, or close a new chat: fixed, with a test for each.
+- From the CodeRabbit review of #1882, the settings of the guest organization decided about an agent's notification, "Mark as read" on it went to the guest organization, and the message was lost: fixed here.
 - The test counts the jump and does not check which message it goes to: not changed, the chat view takes the target before the test can read it.
 - No test for the click in the notification center itself: not added, the test starts at the request that the click sends.
 
-The changes made after the two reviews were not reviewed again.
+The fix for the waiting message came after the third review and was not reviewed again.
 
 </details>
 
 <details><summary>Tests</summary>
 
-Ran: `cargo t -- loaded_orgs remote_command notify` (all passed), on main together with #1881 and #1882. The new test fails when the message is not passed on.
+Ran: `cargo t -- loaded_orgs remote_command notify activity_center proposal` (all passed), with main merged. The new test fails when the message is not passed on.
 
 Not run: no real account with two organizations, and no click on a real notification. No Windows or macOS build; the diff has no platform code of its own.
 
