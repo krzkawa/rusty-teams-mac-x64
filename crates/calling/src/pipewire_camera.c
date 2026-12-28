@@ -2,6 +2,7 @@
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -480,11 +481,15 @@ static void on_stream_process(void *userdata) {
 }
 
 static const struct spa_pod *raw_format(
-    struct spa_pod_builder *b, struct spa_rectangle max_size, uint32_t fps) {
-    struct spa_rectangle min_size = SPA_RECTANGLE(320, 180);
+    struct spa_pod_builder *b,
+    struct spa_rectangle min_size,
+    struct spa_rectangle max_size,
+    uint32_t lowest_fps,
+    uint32_t highest_fps,
+    uint32_t fps) {
     struct spa_fraction def_fps = SPA_FRACTION(fps, 1);
-    struct spa_fraction min_fps = SPA_FRACTION(1, 1);
-    struct spa_fraction max_fps = SPA_FRACTION(fps > 60 ? fps : 60, 1);
+    struct spa_fraction min_fps = SPA_FRACTION(lowest_fps, 1);
+    struct spa_fraction max_fps = SPA_FRACTION(highest_fps, 1);
     return (const struct spa_pod *)spa_pod_builder_add_object(
         b,
         SPA_TYPE_OBJECT_Format,
@@ -511,11 +516,15 @@ static const struct spa_pod *raw_format(
 }
 
 static const struct spa_pod *mjpeg_format(
-    struct spa_pod_builder *b, struct spa_rectangle max_size, uint32_t fps) {
-    struct spa_rectangle min_size = SPA_RECTANGLE(320, 180);
+    struct spa_pod_builder *b,
+    struct spa_rectangle min_size,
+    struct spa_rectangle max_size,
+    uint32_t lowest_fps,
+    uint32_t highest_fps,
+    uint32_t fps) {
     struct spa_fraction def_fps = SPA_FRACTION(fps, 1);
-    struct spa_fraction min_fps = SPA_FRACTION(1, 1);
-    struct spa_fraction max_fps = SPA_FRACTION(fps > 60 ? fps : 60, 1);
+    struct spa_fraction min_fps = SPA_FRACTION(lowest_fps, 1);
+    struct spa_fraction max_fps = SPA_FRACTION(highest_fps, 1);
     return (const struct spa_pod *)spa_pod_builder_add_object(
         b,
         SPA_TYPE_OBJECT_Format,
@@ -530,6 +539,13 @@ static const struct spa_pod *mjpeg_format(
         SPA_POD_CHOICE_RANGE_Fraction(&def_fps, &min_fps, &max_fps));
 }
 
+#define RT_PW_MAX_SIZES 8
+
+struct rt_pw_size {
+    uint32_t width;
+    uint32_t height;
+};
+
 struct rt_pw_stream_handle *rt_pw_stream_start(
     int pw_fd,
     const char *target_object,
@@ -537,6 +553,9 @@ struct rt_pw_stream_handle *rt_pw_stream_start(
     uint32_t max_height,
     uint32_t sensor_width,
     uint32_t sensor_height,
+    const struct rt_pw_size *sizes,
+    uint32_t n_sizes,
+    bool mjpeg_first,
     uint32_t fps,
     rt_pw_frame_cb frame_cb,
     rt_pw_error_cb error_cb,
@@ -607,17 +626,36 @@ struct rt_pw_stream_handle *rt_pw_stream_start(
     };
     api->pw_stream_add_listener(h->stream, &h->stream_listener, &stream_events, h);
 
-    uint8_t pod_buf[2048];
+    uint8_t pod_buf[16384];
     struct spa_pod_builder b = SPA_POD_BUILDER_INIT(pod_buf, sizeof(pod_buf));
-    // In this order: a camera that only has larger pictures than asked for comes last, and its
-    // pictures are scaled down.
-    const struct spa_pod *params[4];
+    // The first entry the camera can do wins, whatever its size, so the good sizes come first, each
+    // on its own. The ranges after them take any camera: one that only has larger pictures than
+    // asked for comes last, and its pictures are scaled down.
+    const struct spa_pod *params[5 * RT_PW_MAX_SIZES + 4];
+    uint32_t n_params = 0;
+    // Cameras with 29.97 pictures a second count as 30.
+    uint32_t smooth_fps = fps > 1 ? fps - 1 : 1;
+    uint32_t highest_fps = fps > 60 ? fps : 60;
+    for (uint32_t i = 0; i < n_sizes && i < RT_PW_MAX_SIZES; i++) {
+        struct spa_rectangle size = SPA_RECTANGLE(sizes[i].width, sizes[i].height);
+        // A raw HD format of a USB camera is often slow. Where the rates are unknown, MJPEG is the
+        // safe choice; built-in cameras have none and stay with raw.
+        if (mjpeg_first) {
+            params[n_params++] = mjpeg_format(&b, size, size, smooth_fps, fps, fps);
+        }
+        // The camera's own default can be 60 pictures a second, so the wanted rate comes first.
+        params[n_params++] = raw_format(&b, size, size, smooth_fps, fps, fps);
+        params[n_params++] = raw_format(&b, size, size, smooth_fps, highest_fps, fps);
+        params[n_params++] = mjpeg_format(&b, size, size, smooth_fps, fps, fps);
+        params[n_params++] = mjpeg_format(&b, size, size, smooth_fps, highest_fps, fps);
+    }
+    struct spa_rectangle smallest = SPA_RECTANGLE(320, 180);
     struct spa_rectangle wanted = SPA_RECTANGLE(max_width, max_height);
     struct spa_rectangle largest = SPA_RECTANGLE(sensor_width, sensor_height);
-    params[0] = raw_format(&b, wanted, fps);
-    params[1] = mjpeg_format(&b, wanted, fps);
-    params[2] = raw_format(&b, largest, fps);
-    params[3] = mjpeg_format(&b, largest, fps);
+    params[n_params++] = raw_format(&b, smallest, wanted, 1, highest_fps, fps);
+    params[n_params++] = mjpeg_format(&b, smallest, wanted, 1, highest_fps, fps);
+    params[n_params++] = raw_format(&b, smallest, largest, 1, highest_fps, fps);
+    params[n_params++] = mjpeg_format(&b, smallest, largest, 1, highest_fps, fps);
 
     if (api->pw_stream_connect(
             h->stream,
@@ -625,7 +663,7 @@ struct rt_pw_stream_handle *rt_pw_stream_start(
             PW_ID_ANY,
             (enum pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS),
             params,
-            SPA_N_ELEMENTS(params)) < 0) {
+            n_params) < 0) {
         spa_hook_remove(&h->stream_listener);
         api->pw_stream_destroy(h->stream);
         api->pw_core_disconnect(h->core);

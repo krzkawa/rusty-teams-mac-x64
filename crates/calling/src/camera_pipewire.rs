@@ -14,9 +14,40 @@ use libwebrtc::video_frame::I420Buffer;
 
 use crate::camera::CameraDevice;
 #[cfg(any(target_os = "linux", test))]
-use crate::camera::i420_from_mjpeg;
+use crate::camera::{ASPECT_HEIGHT, ASPECT_WIDTH, i420_from_mjpeg};
+#[cfg(any(target_os = "linux", test))]
+use crate::video_quality::VideoQuality;
 
 pub(crate) const PIPEWIRE_KEY_PREFIX: &str = "pipewire:";
+
+/// Matches `rt_pw_size` in `pipewire_camera.c`.
+#[cfg(any(target_os = "linux", test))]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FrameSize {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The usual 16:9 sizes of cameras, best first, in the order of `camera::pick_format`: the wanted
+/// size, then larger ones that are scaled down, then smaller ones.
+#[cfg(any(target_os = "linux", test))]
+pub(crate) fn preferred_sizes(quality: VideoQuality) -> Vec<FrameSize> {
+    const HEIGHTS: [u32; 7] = [360, 540, 576, 720, 900, 1080, 1440];
+    let wanted = quality.capture_height();
+    let larger = HEIGHTS
+        .into_iter()
+        .filter(|height| (wanted + 1..=quality.largest_sensor_height()).contains(height));
+    let smaller = HEIGHTS.into_iter().rev().filter(|height| *height < wanted);
+    std::iter::once(wanted)
+        .chain(larger)
+        .chain(smaller)
+        .map(|height| FrameSize {
+            width: height * ASPECT_WIDTH / ASPECT_HEIGHT,
+            height,
+        })
+        .collect()
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PipeWireDeviceInfo {
@@ -35,6 +66,12 @@ impl PipeWireDeviceInfo {
             self.node_name.trim().to_owned()
         };
         format!("{PIPEWIRE_KEY_PREFIX}{id}")
+    }
+
+    /// PipeWire's libcamera nodes list their sizes without frame rates.
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn hides_frame_rates(&self) -> bool {
+        self.device_api.as_deref() == Some("libcamera") || self.node_name.starts_with("libcamera_")
     }
 
     pub(crate) fn to_camera_device(&self) -> CameraDevice {
@@ -404,6 +441,25 @@ mod tests {
     }
 
     #[test]
+    fn a_camera_is_asked_for_the_wanted_size_then_larger_then_smaller_ones() {
+        let heights = |quality| {
+            let sizes = preferred_sizes(quality);
+            assert!(
+                sizes
+                    .iter()
+                    .all(|size| crate::camera::is_widescreen(size.width, size.height))
+            );
+            sizes.iter().map(|size| size.height).collect::<Vec<_>>()
+        };
+        assert_eq!(heights(VideoQuality::Auto), [720, 900, 1080, 576, 540, 360]);
+        assert_eq!(heights(VideoQuality::P720), [720, 900, 1080, 576, 540, 360]);
+        assert_eq!(
+            heights(VideoQuality::P1080),
+            [1080, 1440, 900, 720, 576, 540, 360]
+        );
+    }
+
+    #[test]
     fn key_prefix_and_strip_work() {
         let dev = pw_cam(
             42,
@@ -413,6 +469,8 @@ mod tests {
             None,
         );
         assert_eq!(dev.key(), "pipewire:libcamera_input._pci-0000_00_14.0");
+        assert!(dev.hides_frame_rates());
+        assert!(!pw_cam(43, "v4l2_input.usb", "USB", Some("v4l2"), None).hides_frame_rates());
         assert!(is_pipewire_key(&dev.key()));
         assert_eq!(
             strip_pipewire_key_prefix(&dev.key()),

@@ -14,7 +14,8 @@ use zbus::{Connection, MatchRule, MessageStream};
 
 use crate::camera::CAPTURE_FPS;
 use crate::camera_pipewire::{
-    PipeWireDeviceInfo, PipeWireFrame, PipeWirePixelFormat, format_label,
+    FrameSize, PipeWireDeviceInfo, PipeWireFrame, PipeWirePixelFormat, format_label,
+    preferred_sizes,
 };
 use crate::video_quality::VideoQuality;
 
@@ -334,6 +335,9 @@ mod ffi {
             max_height: u32,
             sensor_width: u32,
             sensor_height: u32,
+            sizes: *const FrameSize,
+            size_count: u32,
+            mjpeg_first: bool,
             fps: u32,
             frame_cb: RtPwFrameCb,
             error_cb: RtPwErrorCb,
@@ -515,6 +519,7 @@ impl PipeWireCamera {
             CString::new(target_str).map_err(|_| "invalid PipeWire node name".to_owned())?;
         let (max_width, max_height) = (quality.capture_width(), quality.capture_height());
         let sensor_height = quality.largest_sensor_height();
+        let sizes = preferred_sizes(quality);
         let state = Arc::new(SharedStreamState {
             latest: Mutex::new((None, None)),
             notify: Condvar::new(),
@@ -529,6 +534,9 @@ impl PipeWireCamera {
                 max_height,
                 sensor_height * 16 / 9,
                 sensor_height,
+                sizes.as_ptr(),
+                sizes.len() as u32,
+                device.hides_frame_rates(),
                 CAPTURE_FPS,
                 on_stream_frame,
                 on_stream_error,
