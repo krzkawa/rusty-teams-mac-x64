@@ -15,6 +15,7 @@ use super::super::attachment_tray::{
 use crate::remote_image::RemoteImage;
 use crate::runtime;
 use gpui_kit::component::input::InlineToken;
+use state::chat_actions::FilesRefusal;
 use std::ops::Range;
 use std::path::PathBuf;
 use teams_core::{
@@ -33,7 +34,7 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
-use crate::i18n::{tr, tr_with};
+use crate::i18n::tr_with;
 #[cfg(test)]
 use arboard as _;
 
@@ -161,15 +162,19 @@ impl Composer {
         self.previous_value = self.input.read(cx).value().to_string();
     }
     pub(super) fn destination(&self, cx: &App) -> Destination {
-        match Destination::of(self.conversation_id.as_deref(), &self.app.read(cx).store) {
-            Destination::Chat if self.files_refused(cx) => Destination::ExternalChat,
-            destination => destination,
+        let destination =
+            Destination::of(self.conversation_id.as_deref(), &self.app.read(cx).store);
+        match self.files_refusal(cx) {
+            Some(refusal) if destination != Destination::Channel => {
+                Destination::PicturesOnly(refusal)
+            }
+            _ => destination,
         }
     }
-    pub(super) fn files_refused(&self, cx: &App) -> bool {
-        self.conversation_id
-            .as_deref()
-            .is_some_and(|chat_id| self.app.read(cx).chat_has_external_member(chat_id))
+    pub(super) fn files_refusal(&self, cx: &App) -> Option<FilesRefusal> {
+        self.app
+            .read(cx)
+            .files_refusal(self.conversation_id.as_deref())
     }
     /// A scheduled message and a message of a personal account keep the attachments they have.
     pub(super) fn can_add_attachments(&self, cx: &App) -> bool {
@@ -773,9 +778,9 @@ impl Composer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.files_refused(cx) {
+        if let Some(refusal) = self.files_refusal(cx) {
             self.remove_attachment(id, window, cx);
-            self.tray.set_notice(tr(super::attach_menu::FILES_EXTERNAL));
+            self.tray.set_notice(refusal.text());
         } else if let Some(job) = self.tray.retry(id) {
             self.start_upload(job, cx);
         }

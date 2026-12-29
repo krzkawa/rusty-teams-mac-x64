@@ -258,7 +258,7 @@ impl Composer {
         if self.scheduling.is_some() || self.schedule_blocker(cx).is_some() {
             return;
         }
-        if self.files_refused(cx) && self.drop_refused_files(cx) {
+        if self.drop_refused_files(cx) {
             cx.notify();
             return;
         }

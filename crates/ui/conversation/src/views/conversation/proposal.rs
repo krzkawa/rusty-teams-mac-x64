@@ -339,6 +339,8 @@ impl ConversationView {
         let destination = Destination::of(Some(&conversation_id), &state.store);
         let refusal = if state.mode.read_only || state.mode.demo {
             Some(tr("proposal.read_only"))
+        } else if let Some(reason) = files_refusal(state, &conversation_id, &entry.proposal.files) {
+            Some(reason)
         } else if state.engine.is_none() {
             Some(tr("proposal.not_connected"))
         } else {

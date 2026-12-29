@@ -8,6 +8,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use state::chat_actions::FilesRefusal;
 use store::Store;
 use teams_core::{FileKind, FileReference, UploadedFile};
 
@@ -59,8 +60,8 @@ pub enum Destination {
     NewChat,
     /// Each image uploads to AMS on its own.
     Chat,
-    /// A chat with people from another organization: images only, like Teams.
-    ExternalChat,
+    /// Images only, for example a chat with people from another organization.
+    PicturesOnly(FilesRefusal),
     Channel,
 }
 
@@ -75,7 +76,9 @@ impl Destination {
 
     fn fits_inline(self, size: u64, inline_used: u64) -> bool {
         match self {
-            Self::NewChat | Self::Chat | Self::ExternalChat => size <= CHAT_INLINE_IMAGE_MAX_BYTES,
+            Self::NewChat | Self::Chat | Self::PicturesOnly(_) => {
+                size <= CHAT_INLINE_IMAGE_MAX_BYTES
+            }
             Self::Channel => {
                 size <= CHANNEL_INLINE_IMAGE_MAX_BYTES
                     && inline_used + size <= CHANNEL_INLINE_TOTAL_MAX_BYTES
@@ -560,12 +563,12 @@ impl AttachmentTray {
                 self.notice = Some(tr("calls.notice.files_later"));
                 None
             }
-            Classification::File { .. } if destination == Destination::ExternalChat => {
-                self.items.remove(position);
-                self.notice = Some(tr("attachments.files_external"));
-                None
-            }
             Classification::File { sent_as_file } => {
+                if let Destination::PicturesOnly(refusal) = destination {
+                    self.items.remove(position);
+                    self.notice = Some(refusal.text());
+                    return None;
+                }
                 Some(self.start_file(position, id, name, Arc::new(loaded.bytes), sent_as_file))
             }
         }
@@ -903,7 +906,7 @@ pub fn prepare_pasted_image(pasted: Image, destination: Destination) -> Result<L
     };
     let bytes = match destination {
         Destination::Channel => bytes,
-        Destination::NewChat | Destination::Chat | Destination::ExternalChat => {
+        Destination::NewChat | Destination::Chat | Destination::PicturesOnly(_) => {
             shrink_like_teams(bytes)
         }
     };
@@ -1402,6 +1405,7 @@ mod tests {
         read_attachment, result_of_share, sniff_inline_format, teams_scale,
     };
     use crate::remote_image::RemoteKind;
+    use state::chat_actions::FilesRefusal;
 
     const PNG_HEADER: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -1486,7 +1490,11 @@ mod tests {
     fn a_chat_with_people_from_another_organization_takes_images_but_no_files() {
         let mut tray = AttachmentTray::default();
         let ids = tray.add_pending(&["plan.pdf".to_owned(), "shot.png".to_owned()]);
-        let job = tray.finish_reading(ids[0], loaded_file("plan.pdf"), Destination::ExternalChat);
+        let job = tray.finish_reading(
+            ids[0],
+            loaded_file("plan.pdf"),
+            Destination::PicturesOnly(FilesRefusal::Outsiders),
+        );
         assert!(job.is_none());
         assert_eq!(
             tray.notice(),
@@ -1495,7 +1503,7 @@ mod tests {
         tray.finish_reading(
             ids[1],
             LoadedFile::new(png(2, 2)),
-            Destination::ExternalChat,
+            Destination::PicturesOnly(FilesRefusal::Outsiders),
         );
         assert_eq!(tray.items().len(), 1);
         assert!(tray.image(ids[1]).is_some());

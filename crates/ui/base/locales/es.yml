@@ -1095,6 +1095,7 @@ shared_tab:
   share_link_created: "Vínculo de uso compartido creado y copiado."
 attachments:
   files_external: No se pueden enviar archivos en chats con personas de fuera de tu organización.
+  files_personal: "Por ahora, con una cuenta personal solo se pueden enviar imágenes PNG, JPG, GIF y WebP de hasta 20 MB."
 proposal:
   return_to_posts: Vuelve a las publicaciones del canal para editar este borrador.
   composer_busy: Termina o borra el borrador actual antes de editar este.

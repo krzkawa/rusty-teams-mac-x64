@@ -104,16 +104,16 @@ fn route(in_channel: bool, target_message: Option<MessageRecord>) -> Route {
 
 pub(crate) fn send_message(state: &Entity<AppState>, entry: ProposalEntry, cx: &mut App) -> bool {
     let conversation_id = entry.proposal.conversation_id.clone();
-    let destination = Destination::of(Some(&conversation_id), &state.read(cx).store);
-    let Some(engine) = live_engine(state, cx).filter(|_| !needs_upload(&entry, destination)) else {
-        agent_api::hold_for_review(&conversation_id, cx);
-        return false;
-    };
     if let Some(reason) = files_refusal(state.read(cx), &conversation_id, &entry.proposal.files) {
         agent_api::hold_for_review(&conversation_id, cx);
         agent_api::fail_proposal(&conversation_id, reason, cx);
         return false;
     }
+    let destination = Destination::of(Some(&conversation_id), &state.read(cx).store);
+    let Some(engine) = live_engine(state, cx).filter(|_| !needs_upload(&entry, destination)) else {
+        agent_api::hold_for_review(&conversation_id, cx);
+        return false;
+    };
     if let Some(reason) = urgent_refusal(state.read(cx), &entry.proposal) {
         agent_api::hold_for_review(&conversation_id, cx);
         agent_api::fail_proposal(&conversation_id, reason, cx);
@@ -193,8 +193,10 @@ pub(crate) fn files_refusal(
     conversation_id: &str,
     files: &[mcp::ProposalFile],
 ) -> Option<String> {
-    let refused = !files.is_empty() && state.chat_has_external_member(conversation_id);
-    refused.then(|| tr("attachments.files_external"))
+    if files.is_empty() {
+        return None;
+    }
+    Some(state.files_refusal(Some(conversation_id))?.text())
 }
 
 /// Why an urgent draft cannot go: Teams offers Urgent only in some chats.
@@ -1035,6 +1037,11 @@ mod tests {
         );
         entry.proposal.conversation_id = "own".into();
         assert_eq!(refusal(&state, &entry), None);
+        state.mode.context = state::account_context::TeamsContext::Personal;
+        assert_eq!(
+            refusal(&state, &entry),
+            Some(crate::i18n::tr("attachments.files_personal"))
+        );
     }
 
     #[test]

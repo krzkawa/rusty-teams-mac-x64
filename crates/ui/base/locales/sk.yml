@@ -2884,6 +2884,7 @@ attachments:
   loading_image: "Načítava sa obrázok"
   not_shared: "Vaša organizácia nepovoľuje zdieľanie v tomto chate. Ľudia možno budú musieť požiadať o prístup."
   files_external: "V chatoch s ľuďmi mimo vašej organizácie nie je možné odosielať súbory."
+  files_personal: "Z osobného účtu možno zatiaľ odosielať iba obrázky PNG, JPG, GIF a WebP do 20 MB."
   read_failed: "Nepodarilo sa prečítať %{name}."
   reading: "Číta sa ..."
   sent_as_file: "%{size}, odoslané ako súbor"

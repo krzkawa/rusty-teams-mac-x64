@@ -1458,9 +1458,7 @@ impl Composer {
             if let Some(place) = self.place() {
                 self.tray.take_back(&place);
             }
-            if self.files_refused(cx) {
-                self.drop_refused_files(cx);
-            }
+            self.drop_refused_files(cx);
             cx.notify();
         } else {
             self.carry_images_into = None;
@@ -1814,7 +1812,7 @@ impl Composer {
         {
             return;
         }
-        if self.files_refused(cx) && self.drop_refused_files(cx) {
+        if self.drop_refused_files(cx) {
             cx.notify();
             return;
         }

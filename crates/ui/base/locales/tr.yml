@@ -2884,6 +2884,7 @@ attachments:
   loading_image: Resim yükleniyor
   not_shared: Kuruluşunuz bu sohbetle paylaşıma izin vermiyor. Kişilerin erişim istemesi gerekebilir.
   files_external: Kuruluşunuzun dışındaki kişilerle yapılan sohbetlerde dosya gönderilemez.
+  files_personal: "Kişisel hesapla şimdilik yalnızca 20 MB'a kadar PNG, JPG, GIF ve WebP resimleri gönderilebilir."
   read_failed: "%{name} okunamadı."
   reading: Okunuyor ...
   sent_as_file: "%{size}, dosya olarak gönderildi"

@@ -8,6 +8,7 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use state::chat_actions::FilesRefusal;
 use state::voice_messages::{VoiceClip, VoiceRecording};
 
 use super::{COMPOSER_BUTTON_SIZE, COMPOSER_ICON_SIZE, Composer};
@@ -39,7 +40,7 @@ impl Composer {
                 && self.replies.is_empty()
                 && self.draft_thread.is_none()
                 && !self.post_layout()
-                && !self.files_refused(cx)
+                && self.files_refusal(cx) != Some(FilesRefusal::Outsiders)
                 && self.app.read(cx).can_record_voice()
                 && self.conversation_id.as_deref().is_some_and(|id| {
                     let state = self.app.read(cx);

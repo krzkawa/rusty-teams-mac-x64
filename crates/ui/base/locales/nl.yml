@@ -1084,6 +1084,7 @@ shared_tab:
   share_link_created: "Deelkoppeling gemaakt en gekopieerd."
 attachments:
   files_external: Bestanden kunnen niet worden verzonden in chats met mensen buiten je organisatie.
+  files_personal: "Met een persoonlijk account kun je voorlopig alleen PNG-, JPG-, GIF- en WebP-afbeeldingen tot 20 MB verzenden."
 chat_pop_out:
   new_window: "Openen in nieuw venster"
   new_window_thread: "Gesprek openen in nieuw venster"

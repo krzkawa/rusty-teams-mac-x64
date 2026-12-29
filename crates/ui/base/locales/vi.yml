@@ -2884,6 +2884,7 @@ attachments:
   loading_image: "Đang tải hình ảnh"
   not_shared: "Tổ chức của bạn không cho phép chia sẻ với cuộc trò chuyện này. Mọi người có thể cần yêu cầu quyền truy nhập."
   files_external: "Không gửi được tệp trong cuộc trò chuyện với người ngoài tổ chức của bạn."
+  files_personal: "Hiện tại, tài khoản cá nhân chỉ gửi được hình ảnh PNG, JPG, GIF và WebP tối đa 20 MB."
   read_failed: "Không đọc được %{name}."
   reading: "Đang đọc ..."
   sent_as_file: "%{size}, gửi dưới dạng tệp"

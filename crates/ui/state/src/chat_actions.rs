@@ -8,6 +8,7 @@ use store::{ChannelNotifications, ChatRecord, MemberRecord};
 use teams_core::GroupPicture;
 use teams_core::roster_event::{RosterChange, RosterEvent, SharedHistory, merge_members};
 
+use crate::account_context::TeamsContext;
 use crate::app_state::{AppState, NewChatStart, Selection, chat_title};
 use crate::data::existing_one_on_one;
 use crate::notice::{NoticeAction, short_error, truncated};
@@ -20,6 +21,24 @@ pub const TITLE_LIMIT: usize = 40;
 const GROUP_CHAT_KIND: &str = "group";
 /// Locale key of the notice when a picture change is already on its way.
 pub const PICTURE_IN_FLIGHT: &str = "group_picture.in_flight";
+
+/// Why a chat takes pictures but no other files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FilesRefusal {
+    /// People from another organization, like Teams.
+    Outsiders,
+    /// The upload of a personal account is not known yet.
+    PersonalAccount,
+}
+
+impl FilesRefusal {
+    pub fn text(self) -> String {
+        app_base::ui_locale::tr(match self {
+            Self::Outsiders => "attachments.files_external",
+            Self::PersonalAccount => "attachments.files_personal",
+        })
+    }
+}
 
 impl AppState {
     pub fn keeps_unread(&self, chat_id: &str) -> bool {
@@ -666,6 +685,16 @@ impl AppState {
     fn show_new_chat(&mut self, start: NewChatStart, cx: &mut Context<Self>) {
         self.new_chat_start = start;
         self.start_new_chat(cx);
+    }
+
+    /// Why a chat takes no files. `chat_id` is `None` for a chat that does not exist yet.
+    pub fn files_refusal(&self, chat_id: Option<&str>) -> Option<FilesRefusal> {
+        if self.mode.context == TeamsContext::Personal {
+            return Some(FilesRefusal::PersonalAccount);
+        }
+        chat_id
+            .is_some_and(|chat_id| self.chat_has_external_member(chat_id))
+            .then_some(FilesRefusal::Outsiders)
     }
 
     /// Teams offers no file attachments in a chat with people from another organization.

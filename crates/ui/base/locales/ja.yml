@@ -2539,6 +2539,7 @@ attachments:
   loading_image: "画像を読み込んでいます"
   not_shared: "組織の設定により、このチャットとは共有できません。ユーザーがアクセスをリクエストする必要がある場合があります。"
   files_external: 組織外のユーザーを含むチャットではファイルを送信できません。
+  files_personal: "個人用アカウントで現在送信できるのは、20 MB までの PNG、JPG、GIF、WebP 画像のみです。"
   read_failed: "%{name} を読み込めませんでした。"
   reading: "読み込んでいます..."
   sent_as_file: "%{size}、ファイルとして送信"

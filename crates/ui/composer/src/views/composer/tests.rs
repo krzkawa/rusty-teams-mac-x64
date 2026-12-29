@@ -5502,6 +5502,65 @@ two https://c.d"
         .unwrap();
     }
 
+    #[gpui_kit::test]
+    fn a_personal_account_takes_pictures_and_says_why_no_other_file(cx: &mut TestAppContext) {
+        use gpui_kit::VisualTestContext;
+
+        use super::super::attach_menu::ATTACH_BUTTON_TAG;
+        use crate::views::attachment_tray::{Destination, LoadedFile};
+
+        let (handle, composer) = demo_composer(cx);
+        let refused = Destination::PicturesOnly(state::chat_actions::FilesRefusal::PersonalAccount);
+        let mut picture = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(2, 2)
+            .write_to(&mut picture, image::ImageFormat::Png)
+            .unwrap();
+        cx.update(|cx| {
+            composer.update(cx, |composer, cx| {
+                list_chats(composer, &["friend"], cx);
+                composer.app.update(cx, |app, _| {
+                    app.mode.context = state::account_context::TeamsContext::Personal;
+                });
+                for chat in [None, Some("friend".to_owned())] {
+                    composer.conversation_id = chat;
+                    let destination = composer.destination(cx);
+                    assert_eq!(destination, refused);
+                    let ids = (composer.tray).add_pending(&["plan.pdf".into(), "dot.png".into()]);
+                    let file = LoadedFile::new(b"%PDF-1.7".to_vec());
+                    assert!(
+                        composer
+                            .tray
+                            .finish_reading(ids[0], file, destination)
+                            .is_none()
+                    );
+                    assert_eq!(
+                        composer.tray.notice(),
+                        Some(crate::i18n::tr("attachments.files_personal").as_str())
+                    );
+                    let dot = LoadedFile::new(picture.get_ref().clone());
+                    composer.tray.finish_reading(ids[1], dot, destination);
+                    assert!(composer.tray.image(ids[1]).is_some());
+                    assert!(!composer.drop_refused_files(cx), "a picture may go");
+                    composer.tray.clear();
+                }
+                attach(composer, "old.pdf", cx);
+                assert!(composer.drop_refused_files(cx), "a waiting file goes");
+                assert!(attached(composer).is_empty());
+            })
+        });
+        let mut visual = VisualTestContext::from_window(handle, cx);
+        visual.update(|window, cx| window.render_frame(cx));
+        let button = visual.debug_bounds(ATTACH_BUTTON_TAG).unwrap();
+        assert!(visual.debug_bounds("composer/voice").is_some());
+        visual.simulate_click(button.center(), Default::default());
+        visual.update(|window, cx| window.render_frame(cx));
+        assert!(
+            visual.debug_bounds("composer/attach/cloud").is_none(),
+            "no menu with cloud files"
+        );
+        assert!(visual.did_prompt_for_paths());
+    }
+
     fn demo_composer(
         cx: &mut TestAppContext,
     ) -> (gpui_kit::AnyWindowHandle, gpui_kit::Entity<Composer>) {
@@ -6405,7 +6464,7 @@ two https://c.d"
         composer.read_with(&visual, |composer, cx| {
             assert_eq!(
                 composer.destination(cx),
-                Destination::ExternalChat,
+                Destination::PicturesOnly(state::chat_actions::FilesRefusal::Outsiders),
                 "a dropped or pasted file still gets the reason"
             );
         });
@@ -6451,7 +6510,10 @@ two https://c.d"
         visual.update(|window, cx| window.render_frame(cx));
         assert!(visual.debug_bounds(ATTACH_BUTTON_TAG).is_none());
         composer.read_with(&visual, |composer, cx| {
-            assert_eq!(composer.destination(cx), Destination::ExternalChat);
+            assert_eq!(
+                composer.destination(cx),
+                Destination::PicturesOnly(state::chat_actions::FilesRefusal::Outsiders)
+            );
         });
     }
 

@@ -2884,6 +2884,7 @@ attachments:
   loading_image: "이미지 로드 중"
   not_shared: "조직에서 이 채팅과의 공유를 허용하지 않습니다. 사용자가 액세스 권한을 요청해야 할 수 있습니다."
   files_external: "조직 외부 사용자가 있는 채팅에서는 파일을 보낼 수 없습니다."
+  files_personal: "개인 계정에서는 현재 20 MB 이하의 PNG, JPG, GIF, WebP 이미지만 보낼 수 있습니다."
   read_failed: "%{name} 파일을 읽을 수 없습니다."
   reading: "읽는 중..."
   sent_as_file: "%{size}, 파일로 보냄"

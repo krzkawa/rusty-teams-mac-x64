@@ -2884,6 +2884,7 @@ attachments:
   loading_image: "Wczytywanie obrazu"
   not_shared: "Twoja organizacja nie pozwala udostępniać plików w tym czacie. Inne osoby mogą być zmuszone poprosić o dostęp."
   files_external: "Nie można wysyłać plików na czatach z osobami spoza Twojej organizacji."
+  files_personal: "Z konta osobistego można na razie wysyłać tylko obrazy PNG, JPG, GIF i WebP do 20 MB."
   read_failed: "Nie udało się odczytać: %{name}."
   reading: "Odczytywanie..."
   sent_as_file: "%{size}, wysłano jako plik"

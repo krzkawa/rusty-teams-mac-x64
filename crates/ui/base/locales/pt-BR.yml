@@ -2884,6 +2884,7 @@ attachments:
   loading_image: "Carregando imagem"
   not_shared: "Sua organização não permite compartilhar com este chat. Talvez as pessoas precisem solicitar acesso."
   files_external: Não é possível enviar arquivos em chats com pessoas de fora da sua organização.
+  files_personal: "Por enquanto, uma conta pessoal só pode enviar imagens PNG, JPG, GIF e WebP de até 20 MB."
   read_failed: "Não foi possível ler %{name}."
   reading: "Lendo ..."
   sent_as_file: "%{size}, enviado como arquivo"

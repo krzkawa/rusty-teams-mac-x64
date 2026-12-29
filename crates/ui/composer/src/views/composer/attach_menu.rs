@@ -25,7 +25,6 @@ use crate::views::widgets::symbol;
 pub const ATTACH_BUTTON_TAG: &str = "composer/actions/attach";
 pub const ATTACH_MENU_TAG: &str = "composer/attach-menu";
 const BUTTON_LABEL: &str = "composer.attach.button";
-pub(super) const FILES_EXTERNAL: &str = "attachments.files_external";
 const SEARCH_PLACEHOLDER: &str = "composer.attach.search";
 const RECENT_TITLE: &str = "composer.attach.recent";
 const RESULTS_TITLE: &str = "composer.attach.results";
@@ -151,6 +150,11 @@ impl Composer {
     }
 
     fn toggle_attach_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.files_refusal(cx).is_some() {
+            // Only pictures from this computer go; there are no cloud files to offer.
+            self.open_picker(window, cx);
+            return;
+        }
         if self.attach_menu.open {
             self.close_attach_menu(window, cx);
             return;
@@ -190,9 +194,9 @@ impl Composer {
         self.cloud_picker.is_some()
     }
 
-    /// A sync can make the open chat external; its file pickers and file chips then go.
+    /// A sync can make the open chat refuse files; its file pickers and file chips then go.
     pub(super) fn follow_files_refusal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.files_refused(cx) {
+        if self.files_refusal(cx).is_none() {
             return;
         }
         let mut changed = self.close_attach_menu(window, cx);
@@ -207,6 +211,9 @@ impl Composer {
 
     /// Removes file chips, which this chat cannot take, and says why.
     pub(super) fn drop_refused_files(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(refusal) = self.files_refusal(cx) else {
+            return false;
+        };
         let (mut ids, mut uploaded) = self.tray.take_files();
         if let Some(waiting) = &mut self.tray_before_edit {
             let (waiting_ids, waiting_uploaded) = waiting.take_files();
@@ -222,7 +229,7 @@ impl Composer {
             }
         }
         self.discard_uploaded(uploaded, cx);
-        self.tray.set_notice(tr(FILES_EXTERNAL));
+        self.tray.set_notice(refusal.text());
         self.schedule_draft_save(cx);
         true
     }
@@ -387,8 +394,8 @@ impl Composer {
         if self.conversation_id.as_deref() != chat {
             return;
         }
-        if self.files_refused(cx) {
-            self.tray.set_notice(tr(FILES_EXTERNAL));
+        if let Some(refusal) = self.files_refusal(cx) {
+            self.tray.set_notice(refusal.text());
             return;
         }
         self.tray.add_cloud_file(file.name, file.size, reference);
