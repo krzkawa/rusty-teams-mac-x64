@@ -46,13 +46,19 @@ Two reviews by fresh Claude Code subagents that did not write the change: one fo
 - A read already running while you leave a chat can store some messages again: not fixed, a short moment. The deletion now comes after the chat leaves the list, which makes it shorter.
 - Deleted text stays in free pages of the database file: not fixed, named in the summary.
 
-The fixes were not reviewed again.
+CodeRabbit on the open pull request, three rounds:
+
+- A clear that fails halfway did not announce the chats already cleared: fixed.
+- With a newer call the list kept the text of a removed message in its stored preview: fixed.
+- Personal accounts saved the sync token before the clear, so a failed clear was not tried again: fixed.
+- Paging back could end too early when an old message was changed later: fixed.
+- When the database refuses the deletion after you left a chat, nothing tries it again: not fixed. A note to try again would go into the same database, which has just refused a write, so it would be lost in the same cases. The error is shown.
 
 </details>
 
 <details><summary>Tests</summary>
 
-Ran: `cargo t -- sync_state store hide:: sidebar:: messages:: pages:: cleared history left_chat notes search chat_actions personal_sync hidden line_fill` (792 passed). Six new tests. The ones for the chat list line and the chat cleared in another client fail without their fix.
+Ran: `cargo t -- sync_state store hide:: sidebar:: messages:: pages:: cleared history left_chat notes search chat_actions personal_sync hidden line_fill` (801 passed). Six new tests. The ones for the chat list line and the chat cleared in another client fail without their fix.
 
 Not run: no real account, so no history was removed on the real service. No Windows or macOS build; the diff has no platform code.
 
